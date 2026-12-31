@@ -14,9 +14,27 @@ apt_update() {
 }
 apt_update &
 APT_UPDATE_PID=$!
-pip install --break-system-packages --no-cache-dir numpy scipy librosa soundfile pedalboard pypdf mutagen \
-  pyloudnorm matplotlib &
+# uv does the same installs as pip in a fraction of the time, which keeps this script under the 5-minute cache limit
+if command -v uv >/dev/null; then
+  pyget() { uv pip install --system --break-system-packages --index-strategy unsafe-best-match "$@"; }
+else
+  pyget() { pip install --break-system-packages --no-cache-dir "$@"; }
+fi
+pyget numpy scipy librosa soundfile pedalboard pypdf mutagen pyloudnorm matplotlib \
+  mido pretty_midi music21 dawdreamer pysfizz &
 PIP_LIGHT_PID=$!
+
+# Surge XT (synth plus about 3,000 presets, 350 MB download) and the GeneralUser GS soundfont
+fetch_sounds() {
+  mkdir -p /opt/surge /opt/soundfonts
+  [ -d /opt/surge/share/surge-xt ] || curl -fsSL --retry 3 \
+    https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/surge-xt-linux-x86_64-1.3.4.tar.gz \
+    | tar xz -C /opt/surge --wildcards '*lib/vst3/Surge XT.vst3*' '*share/surge-xt*' || return 1
+  [ -s /opt/soundfonts/GeneralUser-GS.sf2 ] || curl -fsSL --retry 3 -o /opt/soundfonts/GeneralUser-GS.sf2 \
+    https://raw.githubusercontent.com/mrbumpy409/GeneralUser-GS/main/GeneralUser-GS.sf2
+}
+fetch_sounds &
+SOUNDS_PID=$!
 
 # Essentia pretrained models (Discogs-EffNet embeddings + classifier heads), downloaded in parallel
 MODELS=/opt/essentia-models
@@ -34,29 +52,35 @@ MODELS_PID=$!
 
 wait "$APT_UPDATE_PID" && echo "PASS: apt update" || echo "WARN: apt update failed"
 apt-get install -y -o Acquire::Retries=3 ffmpeg sox libsox-fmt-all rubberband-cli libsndfile1 \
-  libsndfile1-dev libfftw3-dev libsamplerate0 libsamplerate0-dev libasound2-dev poppler-utils &
+  libsndfile1-dev libfftw3-dev libsamplerate0 libsamplerate0-dev libasound2-dev poppler-utils \
+  fluidsynth fluid-soundfont-gm &
 APT_INSTALL_PID=$!
 wait "$PIP_LIGHT_PID" && echo "PASS: light Python packages" || echo "WARN: light Python packages failed"
 wait "$APT_INSTALL_PID" && echo "PASS: system packages" || echo "WARN: system packages failed"
 
 echo "=== Installing essentia-tensorflow, CPU-only PyTorch, transformers, demucs ==="
-pip install --break-system-packages --no-cache-dir essentia-tensorflow || echo "WARN: essentia-tensorflow failed"
-pip install --break-system-packages --no-cache-dir torch torchaudio \
+pyget essentia-tensorflow || echo "WARN: essentia-tensorflow failed"
+pyget torch torchaudio \
   --index-url https://download.pytorch.org/whl/cpu || echo "WARN: torch/torchaudio failed"
-pip install --break-system-packages --no-cache-dir transformers || echo "WARN: transformers failed"
-pip install --break-system-packages --no-cache-dir demucs \
+pyget transformers || echo "WARN: transformers failed"
+pyget demucs \
   --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple \
   || echo "WARN: demucs failed"
 wait "$MODELS_PID" && echo "PASS: essentia models" || echo "WARN: essentia model download failed"
+wait "$SOUNDS_PID" && echo "PASS: Surge XT and soundfont" || echo "WARN: Surge XT or soundfont download failed"
 
 chk() { if eval "$2" >/dev/null 2>&1; then echo "PASS: $1"; else echo "FAIL: $1"; fi; }
 CUDA_RE='nvidia-|cudnn|cublas|cufft|curand|cusolver|cusparse|nccl'
 {
   echo "=== Verifying system tools ==="
-  for t in ffmpeg sox rubberband; do chk "$t" "command -v $t"; done
+  for t in ffmpeg sox rubberband fluidsynth; do chk "$t" "command -v $t"; done
   chk poppler-utils "command -v pdftotext"
   echo; echo "=== Verifying Python packages ==="
   chk "python audio libs" "python3 -c 'import numpy, scipy, librosa, soundfile, pedalboard, pyloudnorm, matplotlib'"
+  chk "MIDI and synth libs" "python3 -c 'import mido, pretty_midi, music21, dawdreamer, pysfizz'"
+  chk "Surge XT loads" "python3 -c 'import pedalboard; pedalboard.load_plugin(\"/opt/surge/lib/vst3/Surge XT.vst3\")'"
+  chk "Surge XT presets" "[ \$(find /opt/surge/share -name '*.fxp' | wc -l) -gt 2500 ]"
+  chk "soundfonts" "[ -s /opt/soundfonts/GeneralUser-GS.sf2 ] && [ -s /usr/share/sounds/sf2/FluidR3_GM.sf2 ]"
   chk essentia "python3 -c 'import essentia.standard'"
   chk "essentia-tensorflow" "TF_CPP_MIN_LOG_LEVEL=3 python3 -c 'import essentia.standard as es; es.TensorflowPredictEffnetDiscogs'"
   chk "essentia models (11 files)" "[ \$(ls $MODELS | wc -l) -ge 11 ]"
@@ -75,7 +99,7 @@ CUDA_RE='nvidia-|cudnn|cublas|cufft|curand|cusolver|cusparse|nccl'
   else
     echo "PASS: no CUDA/NVIDIA packages"
   fi
-  echo; df -h /
+  echo; df -h /; echo "setup took ${SECONDS}s"
 } | tee /var/log/audio-env-report.txt
 
 exit 0
