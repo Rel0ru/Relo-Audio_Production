@@ -108,6 +108,7 @@ Fetches sampled instruments into `/opt/sfz/`. Use them as `"sfz"` layers in a `r
 - `orchestra`: Virtual Playing Orchestra 3.3 (0.6 GB, free for any music, no credit needed). Strings, brass, woodwinds, percussion, celesta and choir, solo and section, with sustain, staccato, accent, pizzicato and tremolo.
 - `vsco`: VSCO 2 CE (2.2 GB, CC0). Adds harp, organ, marimba, upright piano and muted brass.
 - `hiphop`: three MusicRadar packs (trap, 808 weight, hip-hop essentials; 0.4 GB, royalty-free in music, but the files may not be shared). `scripts/make_kits.py` turns them into 16 drum kits (`"sfz": "hiphop/trap-kit-1"` to `trap-kit-8` and `hiphop-kit-1` to `hiphop-kit-8`, on the standard MIDI drum notes), three basses, and eight 808s that hold their pitch. The loops stay as WAVs in the same folder.
+- `minifreak`: five long, moving pads sampled from an Arturia MiniFreak by SHLD Music (0.3 GB, royalty-free in music; the zip's licence bars sharing or reselling the sounds themselves), for example `"minifreak/Presets/LushValley"`. The same folder has the original MiniFreak presets.
 - `keys`: Rhodes, Wurlitzer, Pianet T and CP80 (40 MB). The Rhodes is free in any music; the other three are CC BY 3.0, so credit Greg Sullivan.
 
 An 808 layer is `{"808": "srca-06"}`. It plays one note at a time, and a note that starts before the last one ends slides to its pitch (`"glide"` sets the seconds). Phone speakers cannot play the sub, so add a second layer with `"drive": 28, "cut": 130` to make the line audible on them.
