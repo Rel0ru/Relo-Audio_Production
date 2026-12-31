@@ -8,7 +8,8 @@ Usage:
 
 Each track in the map holds a list of layers. A layer is a Surge preset ("preset") or a General MIDI
 soundfont ("soundfont"). Add "plugin" ("odin2", "ob-xf", "dexed", "chowkick") to take the preset from a synth in
-plugins.py instead of Surge. Layers also accept any of: gain (dB), octave, highpass, lowpass (Hz), drive (dB), delay, reverb (0-1),
+plugins.py instead of Surge, or use "sfz" for an instrument from get_sounds.sh ("orchestra/Strings/all-strings-SEC-sustain").
+Layers also accept any of: gain (dB), octave, highpass, lowpass (Hz), drive (dB), delay, reverb (0-1),
 duck (0-1, how far the kick pushes it down).
 """
 import argparse
@@ -30,6 +31,7 @@ import surge
 
 SR = 44100
 SOUNDFONT = "/opt/soundfonts/GeneralUser-GS.sf2"
+SFZ = Path("/opt/sfz")
 DEFAULTS = {
     "drums": [{"soundfont": SOUNDFONT, "gain": 0}],
     "bass": [{"preset": "Basses/Sub 3", "octave": 1, "lowpass": 110, "gain": -3, "duck": 0.75},
@@ -120,6 +122,19 @@ def play(layer, track, length):
             subprocess.run(["fluidsynth", "-ni", "-q", "-r", str(SR), "-g", "0.6", "-F", f"{tmp}/a.wav", layer["soundfont"], f"{tmp}/a.mid"],
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             audio = sf.read(f"{tmp}/a.wav", always_2d=True)[0].T
+    elif "sfz" in layer:
+        from pysfizz import Synth
+
+        synth = Synth(sample_rate=SR, block_size=512)
+        synth.load_sfz_file(str(SFZ / f"{layer['sfz']}.sfz"))
+        audio, keys = np.zeros((2, int(length * SR)), "float32"), set(synth.playable_keys)
+        missing = sum(n[2] + shift not in keys for n in track["notes"])
+        if missing:
+            print(f"  {missing} of {len(track['notes'])} notes are outside the range of {layer['sfz']}; set octave to move them")
+        for s, e, p, v in track["notes"]:
+            if p + shift in keys:
+                note = synth.render_note(p + shift, v, max(e - s, 0.05), e - s + 1.5)[:, :audio.shape[1] - int(s * SR)]
+                audio[:, int(s * SR):int(s * SR) + note.shape[1]] += note
     else:
         events = []
         for s, e, p, v in track["notes"]:
@@ -180,7 +195,7 @@ def main():
             continue
         stem = sum(play(l, track, length) * (1 - l.get("duck", 0) * duck) for l in sounds[name]).astype("float32")
         mix += stem
-        print(f"{name}: {len(track['notes'])} notes, {', '.join(l.get('preset') or l.get('plugin') or Path(l['soundfont']).stem for l in sounds[name])}", flush=True)
+        print(f"{name}: {len(track['notes'])} notes, {', '.join(l.get('preset') or l.get('plugin') or l.get('sfz') or Path(l['soundfont']).stem for l in sounds[name])}", flush=True)
         if args.stems:
             sf.write(folder / f"{name}.wav", stem.T, SR)
     mix = pb.Pedalboard([pb.HighpassFilter(26), pb.Compressor(-14, 1.8, 15, 150)])(mix, SR)
