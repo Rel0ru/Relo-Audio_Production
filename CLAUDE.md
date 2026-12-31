@@ -26,3 +26,4 @@ Audio production and analysis workspace (mastering, measurement, restoration of 
 * `environment/setup.sh` is a copy of the environment's setup script. Edits to one go to the other.
 * Surge XT is in `/opt/surge/`. `scripts/surge.py` loads its presets into pedalboard, and `scripts/render_midi.py` turns a MIDI file into a mix with them.
 * `scripts/suno_notes_to_midi.py` builds a MIDI file from the Suno connector's note data.
+* `scripts/get_plugins.sh` adds nine synths and effects in `/opt/plugins/` (load them with `scripts/plugins.py`), or Ardour with the Calf effects (`scripts/ardour_mix.py`).

@@ -7,7 +7,8 @@ Usage:
   python3 scripts/render_midi.py song.mid --map m.json [--from-bar 17 --to-bar 32] [--stems]
 
 Each track in the map holds a list of layers. A layer is a Surge preset ("preset") or a General MIDI
-soundfont ("soundfont"), plus any of: gain (dB), octave, highpass, lowpass (Hz), drive (dB), delay, reverb (0-1),
+soundfont ("soundfont"). Add "plugin" ("odin2", "ob-xf", "dexed", "chowkick") to take the preset from a synth in
+plugins.py instead of Surge. Layers also accept any of: gain (dB), octave, highpass, lowpass (Hz), drive (dB), delay, reverb (0-1),
 duck (0-1, how far the kick pushes it down).
 """
 import argparse
@@ -24,6 +25,7 @@ import pyloudnorm
 import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).parent))
+import plugins
 import surge
 
 SR = 44100
@@ -122,7 +124,8 @@ def play(layer, track, length):
         events = []
         for s, e, p, v in track["notes"]:
             events += [mido.Message("note_on", note=p + shift, velocity=v, time=s), mido.Message("note_off", note=p + shift, velocity=0, time=e)]
-        audio = surge.load(layer["preset"])(sorted(events, key=lambda m: m.time), duration=length, sample_rate=SR, num_channels=2)
+        synth = plugins.load(layer["plugin"], layer.get("preset")) if "plugin" in layer else surge.load(layer["preset"])
+        audio = synth(sorted(events, key=lambda m: m.time), duration=length, sample_rate=SR, num_channels=2)
     n = int(length * SR)
     audio = np.pad(audio[:, :n], ((0, 0), (0, max(0, n - audio.shape[1])))).astype("float32")
     fx = []
@@ -177,7 +180,7 @@ def main():
             continue
         stem = sum(play(l, track, length) * (1 - l.get("duck", 0) * duck) for l in sounds[name]).astype("float32")
         mix += stem
-        print(f"{name}: {len(track['notes'])} notes, {', '.join(l.get('preset') or Path(l['soundfont']).stem for l in sounds[name])}", flush=True)
+        print(f"{name}: {len(track['notes'])} notes, {', '.join(l.get('preset') or l.get('plugin') or Path(l['soundfont']).stem for l in sounds[name])}", flush=True)
         if args.stems:
             sf.write(folder / f"{name}.wav", stem.T, SR)
     mix = pb.Pedalboard([pb.HighpassFilter(26), pb.Compressor(-14, 1.8, 15, 150)])(mix, SR)
