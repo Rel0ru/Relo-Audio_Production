@@ -181,8 +181,8 @@ def main():
         if args.stems:
             sf.write(folder / f"{name}.wav", stem.T, SR)
     mix = pb.Pedalboard([pb.HighpassFilter(26), pb.Compressor(-14, 1.8, 15, 150)])(mix, SR)
-    mix = pb.Pedalboard([pb.Gain(-12 - pyloudnorm.Meter(SR).integrated_loudness(mix.T)), pb.Limiter(-1.5, 100)])(mix, SR)
-    mix *= min(1.0, 0.84 / (np.abs(mix).max() + 1e-9))
+    mix = pb.Pedalboard([pb.Gain(-13 - pyloudnorm.Meter(SR).integrated_loudness(mix.T)), pb.Limiter(-1.5, 100)])(mix, SR)
+    mix *= min(1.0, 0.75 / (np.abs(mix).max() + 1e-9))  # headroom for the MP3 encoder
     fade = int(2 * SR)
     mix[:, -fade:] *= np.linspace(1, 0, fade)
     sf.write(folder / "mix.wav", mix.T, SR)
