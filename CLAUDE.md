@@ -13,3 +13,5 @@
 * The container is temporary, so finished results are delivered to the user with SendUserFile.
 * Essentia models are in `/opt/essentia-models/` (Discogs-EffNet embeddings plus genre, mood/theme, instrument, danceability and voice/instrumental heads). `scripts/analyze.py` shows how to load them; each head's input and output node names are in its `.json` file.
 * `environment/setup.sh` is a copy of the environment's setup script. Edits to one go to the other.
+* Surge XT is in `/opt/surge/`. `scripts/surge.py` loads its presets into pedalboard, and `scripts/render_midi.py` turns a MIDI file into a mix with them.
+* `scripts/suno_notes_to_midi.py` builds a MIDI file from the Suno connector's note data.
