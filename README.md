@@ -11,6 +11,7 @@ General-purpose audio production and analysis workspace — Claude Code cloud en
 | `environment/setup.sh` | Copy of the `Audio Production` environment setup script |
 | `/opt/essentia-models/` | Essentia models, downloaded by the setup script (outside the repo) |
 | `/opt/surge/` | Surge XT synth and about 3,000 presets, downloaded by the setup script |
+| `/opt/plugins/` | Nine more synths and effects, only after `scripts/get_plugins.sh` has run |
 | `/opt/soundfonts/` | GeneralUser GS soundfont; FluidR3 is in `/usr/share/sounds/sf2/` |
 
 Audio files are not committed. The container is discarded after a session, so results reach you as files sent in the conversation.
@@ -102,6 +103,22 @@ Joins note data from the Suno connector's `audio-listen` tool into one MIDI file
 ### `scripts/get_sounds.sh`
 
 `bash scripts/get_sounds.sh piano` fetches the Salamander Grand Piano (0.7 GB, CC BY 3.0). `orchestra` fetches VSCO 2 CE (2.2 GB, CC0). Both are SFZ instruments for `pysfizz`.
+
+### `scripts/get_plugins.sh` and `scripts/plugins.py`
+
+`bash scripts/get_plugins.sh` fetches nine free VST3 plugins in a few seconds (about 180 MB, checksums verified): the synths Odin 2, OB-Xf, Firefly Synth 2, Dexed and ChowKick, and the effects ChowTapeModel, Fire, VitalReverb and LSP (199 effects in one bundle).
+
+```
+python3 scripts/plugins.py odin2 brass     # presets with "brass" in the name
+python3 scripts/plugins.py lsp compressor  # effects in the LSP bundle
+python3 scripts/plugins.py --test          # load all nine and put sound through them
+```
+
+`plugins.load("odin2", "Leads/Synth Brass")` returns a pedalboard plugin. Presets: 260 for Odin 2, 621 for OB-Xf, 1,056 for Dexed, 5 for ChowKick. In a `render_midi.py` map, add `"plugin": "odin2"` to a layer to use one of them instead of Surge. Fire takes about 30 s to load and Firefly about 18 s. LSP's equalizers, delays and convolution reverbs do nothing until a control is set.
+
+### `scripts/ardour_mix.py`
+
+Mixes WAV stems in Ardour with no screen, with gains and LV2 effects per track. Install with `bash scripts/get_plugins.sh ardour`, which adds the Calf effects too; pedalboard cannot load those because they are LV2 only. `--plugins` and `--controls` list what is available, and the settings format is at the top of the script. Ubuntu's Ardour 8.4 exports are unreliable without a screen (stalls, crashes, and about 1 wrong mix in 20), so the script exports until two results match. That takes about 35 s for a 3:25 song.
 
 ## Presets
 
