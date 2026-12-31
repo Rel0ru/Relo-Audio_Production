@@ -1,3 +1,14 @@
+## Project
+Audio production and analysis workspace (mastering, measurement, restoration of finished mixes, mostly Suno renders). Python scripts in `scripts/`, per-track settings in `presets/`. Nothing is deployed.
+
+## Checks
+* `python3 scripts/selftest.py` — must print `all checks passed` (needs ffmpeg).
+* After changing the chain, re-render a real track and confirm `scripts/measure.py` agrees with ffmpeg on the output.
+
+## Conventions
+* Verify loudness and true peak of every deliverable with ffmpeg (`measure.py` prints both), not only the script's own meter.
+* Report before/after numbers (integrated LUFS, true peak, LRA, PLR, limiter gain reduction) with every master.
+
 ## Pull requests
 * Full autonomy from branch through merge. Open, review, fix, and merge without requesting approval at any stage.
 * Every repository has exactly one human participant. There are no reviewers, no incoming comments, and no external collaborators. Do not design for collaboration that does not exist.
