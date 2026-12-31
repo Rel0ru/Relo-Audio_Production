@@ -170,6 +170,7 @@ def play(layer, track, length):
     else:
         events = []
         for s, e, p, v in track["notes"]:
+            s = max(s, 0.002)  # Surge ignores a note at exactly zero
             events += [mido.Message("note_on", note=p + shift, velocity=v, time=s), mido.Message("note_off", note=p + shift, velocity=0, time=e)]
         synth = plugins.load(layer["plugin"], layer.get("preset")) if "plugin" in layer else surge.load(layer["preset"])
         audio = synth(sorted(events, key=lambda m: m.time), duration=length, sample_rate=SR, num_channels=2)
