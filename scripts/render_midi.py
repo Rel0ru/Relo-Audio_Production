@@ -9,7 +9,8 @@ Usage:
 Each track in the map holds a list of layers. A layer is a Surge preset ("preset") or a General MIDI
 soundfont ("soundfont"). Add "plugin" ("odin2", "ob-xf", "dexed", "chowkick") to take the preset from a synth in
 plugins.py instead of Surge, or use "sfz" for an instrument from get_sounds.sh ("orchestra/Strings/all-strings-SEC-sustain").
-Layers also accept any of: gain (dB), octave, highpass, lowpass (Hz), drive (dB), delay, reverb (0-1),
+Use "808" for a tuned, sliding 808 from get_sounds.sh hiphop: srca-06 (clean), a-07, b-07, c-07, d-06, d-07, e-07 or srcb-03.
+Layers also accept any of: gain (dB), octave, highpass, lowpass (Hz), drive (dB), cut (Hz, a highpass after the drive), delay, reverb (0-1),
 duck (0-1, how far the kick pushes it down).
 """
 import argparse
@@ -101,6 +102,35 @@ def pick(name, track):
     return DEFAULTS["bass" if pitches[len(pitches) // 2] < 45 else "lead"]
 
 
+def play_808(layer, track, length, shift):
+    """One note at a time, like a real 808 line. A note that starts before the last one ends slides to its pitch instead of hitting again."""
+    home = SFZ / "hiphop"
+    file, root, _ = json.loads((home / "808.json").read_text())[layer["808"]]
+    data, rate = sf.read(home / file, always_2d=True)
+    data = np.repeat(data, 2, 1)[:, :2].T if data.shape[1] == 1 else data[:, :2].T
+    audio, notes = np.zeros((2, int(length * SR))), sorted(track["notes"])
+    lines = []
+    for n in notes:
+        if lines and n[0] < lines[-1][-1][1] - 0.01:
+            lines[-1].append(n)
+        else:
+            lines.append([n])
+    for i, line in enumerate(lines):
+        begin = line[0][0]
+        end = min(max(n[1] for n in line) + 0.05, lines[i + 1][0][0] if i + 1 < len(lines) else length, length)
+        t = np.arange(int((end - begin) * SR)) / SR
+        pitch = np.full(len(t), line[0][2] + shift, float)
+        for a, b in zip(line, line[1:]):
+            pitch += (b[2] - a[2]) * np.clip((t - (b[0] - begin)) / layer.get("glide", 0.08), 0, 1)
+        at = np.cumsum(2 ** ((pitch - root) / 12)) * rate / SR
+        fade = np.minimum(1, (len(t) - np.arange(len(t))) / (0.012 * SR)) * (0.4 + 0.6 * line[0][3] / 127)
+        where = int(begin * SR)
+        for c in range(2):
+            part = np.interp(at, np.arange(data.shape[1]), data[c], right=0) * fade
+            audio[c, where:where + len(part)] += part[:audio.shape[1] - where]
+    return audio.astype("float32")
+
+
 def play(layer, track, length):
     shift = 12 * layer.get("octave", 0)
     if "soundfont" in layer:
@@ -122,6 +152,8 @@ def play(layer, track, length):
             subprocess.run(["fluidsynth", "-ni", "-q", "-r", str(SR), "-g", "0.6", "-F", f"{tmp}/a.wav", layer["soundfont"], f"{tmp}/a.mid"],
                            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             audio = sf.read(f"{tmp}/a.wav", always_2d=True)[0].T
+    elif "808" in layer:
+        audio = play_808(layer, track, length, shift)
     elif "sfz" in layer:
         from pysfizz import Synth
 
@@ -146,6 +178,7 @@ def play(layer, track, length):
     fx = []
     if "highpass" in layer: fx.append(pb.HighpassFilter(layer["highpass"]))
     if "drive" in layer: fx.append(pb.Distortion(layer["drive"]))
+    if "cut" in layer: fx += [pb.HighpassFilter(layer["cut"]) for _ in range(3)]  # after the drive: keeps only the harmonics, for small speakers
     if "lowpass" in layer: fx.append(pb.LowpassFilter(layer["lowpass"]))
     if "delay" in layer: fx.append(pb.Delay(layer.get("delay_s", 0.35), 0.3, layer["delay"]))
     if "reverb" in layer: fx.append(pb.Reverb(0.6, wet_level=layer["reverb"], dry_level=0.9))
@@ -195,7 +228,7 @@ def main():
             continue
         stem = sum(play(l, track, length) * (1 - l.get("duck", 0) * duck) for l in sounds[name]).astype("float32")
         mix += stem
-        print(f"{name}: {len(track['notes'])} notes, {', '.join(l.get('preset') or l.get('plugin') or l.get('sfz') or Path(l['soundfont']).stem for l in sounds[name])}", flush=True)
+        print(f"{name}: {len(track['notes'])} notes, {', '.join(l.get('preset') or l.get('plugin') or l.get('sfz') or l.get('808') or Path(l['soundfont']).stem for l in sounds[name])}", flush=True)
         if args.stems:
             sf.write(folder / f"{name}.wav", stem.T, SR)
     mix = pb.Pedalboard([pb.HighpassFilter(26), pb.Compressor(-14, 1.8, 15, 150)])(mix, SR)
