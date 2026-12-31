@@ -26,5 +26,16 @@ desktop.ini
 *.swp
 *~
 
-# Rendered audio (scripts write here by default; deliver files, don't commit them)
+# Working audio: source files go in input/, results in output/; neither is versioned
+input/
 output/
+*.wav
+*.flac
+*.mp3
+*.aif
+*.aiff
+*.m4a
+*.ogg
+*.opus
+*.mp4
+*.mov

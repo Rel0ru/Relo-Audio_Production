@@ -19,7 +19,7 @@ songs; the resolved dBFS values are written to the report.
 
 Usage:
     python3 scripts/master.py INPUT [--preset presets/x.json]
-        [--target-lufs -10] [--ceiling-dbtp -1] [--out-dir output]
+        [--target-lufs -10] [--ceiling-dbtp -1] [--out-dir DIR]
         [--name NAME] [--title TITLE] [--no-mp3] [--codec-check]
 """
 import argparse
@@ -561,7 +561,7 @@ def main(argv=None):
     ap.add_argument("--preset", help="JSON file overriding DEFAULTS")
     ap.add_argument("--target-lufs", type=float)
     ap.add_argument("--ceiling-dbtp", type=float)
-    ap.add_argument("--out-dir", default=str(REPO / "output"))
+    ap.add_argument("--out-dir", help="output directory (default: output/<input stem>)")
     ap.add_argument("--name", help="output basename (default: <input stem>_master)")
     ap.add_argument("--title", help="title tag for the outputs")
     ap.add_argument("--no-mp3", action="store_true")
@@ -577,7 +577,8 @@ def main(argv=None):
         cfg = merge(cfg, {"ceiling_dbtp": a.ceiling_dbtp})
     src = Path(a.input)
     name = a.name or f"{src.stem}_master"
-    r = master(src, Path(a.out_dir), name, a.title, cfg, mp3=not a.no_mp3, check_codecs=a.codec_check)
+    out_dir = Path(a.out_dir) if a.out_dir else REPO / "output" / src.stem
+    r = master(src, out_dir, name, a.title, cfg, mp3=not a.no_mp3, check_codecs=a.codec_check)
     print_summary(r)
     return 0
 

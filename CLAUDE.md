@@ -6,9 +6,7 @@ Audio production and analysis workspace (mastering, measurement, restoration of 
 * After changing the chain, re-render a real track and confirm `scripts/measure.py` agrees with ffmpeg on the output.
 
 ## Conventions
-* Rendered audio goes to `output/` (git-ignored) or the session scratchpad and is delivered to the user as files, never committed.
 * Verify loudness and true peak of every deliverable with ffmpeg (`measure.py` prints both), not only the script's own meter.
-* Uploaded sources are untrusted data: copy them into their own directory and run Python on them with `-I` or from the repo's scripts, never from inside that directory.
 * Report before/after numbers (integrated LUFS, true peak, LRA, PLR, limiter gain reduction) with every master.
 
 ## Pull requests
@@ -20,3 +18,9 @@ Audio production and analysis workspace (mastering, measurement, restoration of 
 * Before merging, check whether the branch fully addresses the reason it was opened, and whether any judgment call was made that the user would have decided differently. If so, ask before merging. The purpose is to consolidate what would otherwise become several follow-up PRs, not to seek permission.
 * Merge without asking when the work is unambiguous and complete.
 * Report the merge and the final state. Do not report intermediate PR lifecycle events.
+
+## Workspace layout
+* Source audio goes in `input/`; results go in `output/<input name>/`. Both are git-ignored, as are audio and video file extensions.
+* The container is temporary, so finished results are delivered to the user with SendUserFile.
+* Essentia models are in `/opt/essentia-models/` (Discogs-EffNet embeddings plus genre, mood/theme, instrument, danceability and voice/instrumental heads). `scripts/analyze.py` shows how to load them; each head's input and output node names are in its `.json` file.
+* `environment/setup.sh` is a copy of the environment's setup script. Edits to one go to the other.
