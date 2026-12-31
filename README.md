@@ -102,7 +102,11 @@ Joins note data from the Suno connector's `audio-listen` tool into one MIDI file
 
 ### `scripts/get_sounds.sh`
 
-`bash scripts/get_sounds.sh piano` fetches the Salamander Grand Piano (0.7 GB, CC BY 3.0). `orchestra` fetches VSCO 2 CE (2.2 GB, CC0). Both are SFZ instruments for `pysfizz`.
+Fetches sampled instruments into `/opt/sfz/`. Use them as `"sfz"` layers in a `render_midi.py` map, for example `"orchestra/Vocals/choir-MIXED-sustain"`.
+
+- `piano`: Salamander Grand Piano (0.7 GB, CC BY 3.0)
+- `orchestra`: Virtual Playing Orchestra 3.3 (0.6 GB, free for any music, no credit needed). Strings, brass, woodwinds, percussion, celesta and choir, solo and section, with sustain, staccato, accent, pizzicato and tremolo.
+- `vsco`: VSCO 2 CE (2.2 GB, CC0). Adds harp, organ, marimba, upright piano and muted brass.
 
 ### `scripts/get_plugins.sh` and `scripts/plugins.py`
 
